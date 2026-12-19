@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCP: השפה המשותפת בין מודל לעולם | מערך שיעור</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&family=Assistant:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1020; --ink2:#141831; --ink3:#1c2142; --line:#2b315c;
+  --paper:#eef0fb; --muted:#9aa1c9; --dim:#6a71a0;
+  /* צבע קבוע לכל תפקיד, לאורך כל השיעור */
+  --user:#f5f5f5;
+  --llm:#b48cff;
+  --host:#ffb547;
+  --client:#ffb547;
+  --server:#ff6b8b;
+  --wire:#3ee0c5;
+  --ok:#5ee08a;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--ink);color:var(--paper);
+  font-family:"Assistant",system-ui,sans-serif;font-size:19px;line-height:1.65;
+  background-image:
+    radial-gradient(circle at 85% -10%, rgba(180,140,255,.18), transparent 45%),
+    radial-gradient(circle at 0% 30%, rgba(62,224,197,.08), transparent 40%),
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size:auto,auto,32px 32px,32px 32px;
+}
+h1,h2,h3,h4{font-family:"Rubik",sans-serif;line-height:1.2;margin:0 0 .5em}
+code,pre,.mono{font-family:"JetBrains Mono",monospace}
+a{color:var(--wire)}
+.layout{display:grid;grid-template-columns:260px 1fr;gap:0;max-width:1400px;margin:0 auto}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}.side{display:none}}
+
+/* ניווט צד */
+.side{position:sticky;top:0;height:100vh;padding:28px 18px;border-inline-start:1px solid var(--line);overflow:auto}
+.side h4{font-size:.8rem;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.side ol{list-style:none;padding:0;margin:0;counter-reset:s}
+.side li{counter-increment:s;margin:2px 0}
+.side a{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:.95rem}
+.side a::before{content:counter(s,decimal-leading-zero);font-family:"JetBrains Mono";font-size:.75rem;color:var(--dim)}
+.side a:hover,.side a.active{background:var(--ink3);color:var(--paper)}
+.side a.active::before{color:var(--wire)}
+.total{margin-top:22px;padding:12px;border:1px dashed var(--line);border-radius:10px;font-size:.85rem;color:var(--muted)}
+.toggle{margin-top:14px;display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted);cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--host);width:18px;height:18px}
+
+main{padding:0 48px 120px}
+/* grid items default to min-width:auto, so long <pre> lines would widen the page */
+.layout>*,.cols>*,.transform>*,.ctx>*,.seq-detail>*,.nxm>*,.roles>*{min-width:0}
+@media (max-width:700px){main{padding:0 18px 80px}}
+
+/* פתיח */
+.hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;padding:60px 0;position:relative}
+.eyebrow{font-family:"JetBrains Mono";color:var(--wire);font-size:.85rem;letter-spacing:.15em}
+.hero h1{font-size:clamp(2.6rem,6vw,5.2rem);font-weight:900;margin:.25em 0 .3em}
+.hero h1 .mcp{font-family:"JetBrains Mono";color:var(--wire);direction:ltr;unicode-bidi:isolate}
+.hero p.lead{font-size:1.35rem;color:var(--muted);max-width:760px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--ink2);font-size:.95rem}
+.dot{width:10px;height:10px;border-radius:50%}
+.goals{margin-top:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;max-width:1000px}
+.goal{background:var(--ink2);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;font-size:.95rem}
+.goal b{display:block;color:var(--host);font-family:"Rubik";font-weight:500;margin-bottom:2px}
+
+/* שלבים */
+section.step{padding:70px 0 20px;border-top:1px solid var(--line)}
+.step-head{display:flex;align-items:flex-start;gap:20px;margin-bottom:24px;flex-wrap:wrap}
+.num{font-family:"JetBrains Mono";font-size:3.2rem;font-weight:600;color:transparent;-webkit-text-stroke:1.5px var(--wire);line-height:1}
+.step-head h2{font-size:2.1rem;margin:0}
+.step-head .q{color:var(--muted);font-size:1.1rem;margin-top:4px}
+.time{margin-inline-start:auto;font-family:"JetBrains Mono";font-size:.85rem;padding:5px 12px;border-radius:999px;background:rgba(62,224,197,.12);color:var(--wire);white-space:nowrap}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.card{background:var(--ink2);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
+.card h3{font-size:1.25rem}
+.big-idea{font-family:"Rubik";font-size:1.5rem;font-weight:500;border-inline-start:4px solid var(--wire);padding:6px 20px;margin:28px 0;max-width:900px}
+.big-idea em{font-style:normal;color:var(--wire)}
+ul.clean{padding-inline-start:1.1em;margin:.4em 0}
+ul.clean li{margin:.3em 0}
+.tag{font-family:"JetBrains Mono";font-size:.82em;padding:1px 7px;border-radius:6px;background:var(--ink3);border:1px solid var(--line);direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.c-llm{color:var(--llm)} .c-host{color:var(--host)} .c-server{color:var(--server)} .c-wire{color:var(--wire)} .c-ok{color:var(--ok)} .c-muted{color:var(--muted)}
+
+/* הערות מורה */
+details.teacher{margin-top:22px;background:rgba(255,181,71,.07);border:1px solid rgba(255,181,71,.35);border-radius:12px;padding:0 18px}
+details.teacher summary{cursor:pointer;padding:12px 0;font-family:"Rubik";color:var(--host);font-weight:500;list-style:none}
+details.teacher summary::before{content:"🍎 ";}
+details.teacher[open]{padding-bottom:14px}
+body.hide-teacher details.teacher{display:none}
+
+/* קוד */
+pre{direction:ltr;text-align:left;background:#0a0c19;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font-size:.82rem;line-height:1.6;margin:10px 0}
+pre .k{color:#ff79c6} pre .s{color:#f1fa8c} pre .c{color:#6a71a0} pre .f{color:#50fa7b} pre .d{color:#ffb547} pre .n{color:#bd93f9} pre .p{color:#8be9fd}
+.code-label{font-family:"JetBrains Mono";font-size:.75rem;color:var(--dim);margin-top:14px;direction:rtl;text-align:right;unicode-bidi:plaintext}
+
+/* אנלוגיית USB */
+.nxm{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:center}
+@media (max-width:900px){.nxm{grid-template-columns:1fr}}
+.nxm svg{width:100%;height:auto}
+.vs{font-family:"Rubik";font-size:1.4rem;color:var(--dim)}
+
+/* תפקידים */
+.roles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+@media (max-width:1000px){.roles{grid-template-columns:1fr 1fr}}
+.role{border-radius:var(--radius);padding:18px;background:var(--ink2);border:1px solid var(--line);border-top:4px solid var(--c)}
+.role h3{color:var(--c);font-size:1.15rem;margin-bottom:4px}
+.role .ex{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+.role p{font-size:.95rem;margin:0}
+
+/* דיאגרמת רצף */
+.seq-wrap{background:var(--ink2);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:20px}
+.seq-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+button{font-family:"Rubik";font-size:.95rem;background:var(--ink3);color:var(--paper);border:1px solid var(--line);padding:8px 16px;border-radius:10px;cursor:pointer}
+button:hover{border-color:var(--wire)}
+button.primary{background:var(--wire);color:#062a24;border-color:var(--wire);font-weight:500}
+.progress{font-family:"JetBrains Mono";color:var(--muted);font-size:.85rem}
+#seq{width:100%;height:auto;display:block;direction:ltr}
+#seq text{unicode-bidi:plaintext}
+.seq-detail{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;margin-top:12px;min-height:220px}
+@media (max-width:900px){.seq-detail{grid-template-columns:1fr}}
+.seq-detail h4{font-size:1.2rem;margin-bottom:6px}
+.phase{display:inline-block;font-size:.78rem;font-family:"JetBrains Mono";padding:2px 10px;border-radius:999px;margin-bottom:8px}
+.ph-boot{background:rgba(255,107,139,.15);color:var(--server)}
+.ph-disc{background:rgba(255,181,71,.15);color:var(--host)}
+.ph-run{background:rgba(180,140,255,.15);color:var(--llm)}
+
+/* מה נטען להקשר */
+.ctx{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+@media (max-width:900px){.ctx{grid-template-columns:1fr}}
+.window{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#0a0c19}
+.window .bar{background:var(--ink3);padding:8px 14px;font-family:"JetBrains Mono";font-size:.8rem;color:var(--muted);direction:ltr;text-align:left}
+.window .blk{margin:10px;border-radius:10px;padding:10px 14px;font-size:.9rem;border:1px dashed var(--line)}
+.blk.sys{border-color:#555b8a}
+.blk.tools{border-color:var(--host);background:rgba(255,181,71,.06)}
+.blk.msg{border-color:var(--user)}
+.blk.res{border-color:var(--server);background:rgba(255,107,139,.06)}
+.blk .lbl{font-family:"JetBrains Mono";font-size:.72rem;letter-spacing:.08em;color:var(--dim);display:block;margin-bottom:4px;direction:ltr;text-align:left}
+.timeline{list-style:none;padding:0;margin:0;position:relative}
+.timeline::before{content:"";position:absolute;inset-inline-start:11px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.timeline li{position:relative;padding-inline-start:38px;margin-bottom:18px}
+.timeline li::before{content:"";position:absolute;inset-inline-start:4px;top:7px;width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--c,var(--wire))}
+.timeline b{font-family:"Rubik";font-weight:500}
+
+/* ספרייה: לפני/אחרי */
+.transform{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px;align-items:center}
+@media (max-width:1000px){.transform{grid-template-columns:1fr}.arrow-big{transform:rotate(90deg)}}
+.arrow-big{font-size:2.4rem;color:var(--wire);text-align:center}
+.map-row{display:grid;grid-template-columns:1fr 30px 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:.95rem}
+.map-row:last-child{border-bottom:0}
+.duties{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.duty{background:var(--ink3);border-radius:12px;padding:14px 16px;font-size:.93rem}
+.duty b{font-family:"Rubik";font-weight:500;color:var(--wire);display:block}
+
+/* טאבים */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:-1px}
+.tab{border-radius:10px 10px 0 0;border-bottom-color:transparent}
+.tab.on{background:var(--ink2);border-color:var(--line);border-bottom-color:var(--ink2);color:var(--host)}
+.tabpanel{display:none;background:var(--ink2);border:1px solid var(--line);border-radius:0 var(--radius) var(--radius) var(--radius);padding:20px 22px}
+.tabpanel.on{display:block}
+
+/* שאלות */
+.quiz{display:grid;gap:12px}
+.qa{background:var(--ink2);border:1px solid var(--line);border-radius:12px;padding:16px 20px;cursor:pointer;transition:border-color .2s}
+.qa:hover{border-color:var(--llm)}
+.qa .question{font-family:"Rubik";font-weight:500}
+.qa .question::before{content:"?  ";color:var(--llm);font-family:"JetBrains Mono"}
+.qa .answer{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);color:var(--muted)}
+.qa.open .answer{display:block}
+.qa .answer b{color:var(--ok)}
+
+/* תרגיל */
+.checklist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.checklist li{display:flex;gap:12px;align-items:flex-start;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.checklist li .box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--dim);margin-top:3px;display:grid;place-items:center;font-size:.8rem}
+.checklist li.done .box{background:var(--ok);border-color:var(--ok);color:#062a14}
+.checklist li.done span.t{color:var(--muted);text-decoration:line-through}
+.warn{background:rgba(255,107,139,.08);border:1px solid rgba(255,107,139,.4);border-radius:12px;padding:14px 18px;margin:16px 0}
+.warn b{color:var(--server)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.idea{background:var(--ink3);border-radius:10px;padding:12px 14px;font-size:.92rem}
+.idea b{display:block;color:var(--host);font-family:"Rubik";font-weight:500}
+
+table.cmp{width:100%;border-collapse:collapse;font-size:.95rem;margin-top:8px}
+table.cmp th,table.cmp td{padding:10px 12px;border-bottom:1px dashed var(--line);text-align:right;vertical-align:top}
+table.cmp th{font-family:"Rubik";font-weight:500;color:var(--muted);font-size:.85rem}
+table.cmp td:first-child{color:var(--muted);white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+@media (max-width:1100px){.flow{grid-template-columns:1fr 1fr}}
+.flow .st{background:var(--ink3);border-radius:12px;padding:14px;border-top:3px solid var(--c);font-size:.92rem}
+.flow .st b{display:block;color:var(--c);font-family:"Rubik";font-weight:500;margin-bottom:4px}
+.flow .st .who{font-size:.78rem;color:var(--dim);font-family:"JetBrains Mono"}
+.inex{display:inline-block;font-size:.8rem;padding:2px 10px;border-radius:999px;margin-bottom:8px}
+.inex.yes{background:rgba(94,224,138,.15);color:var(--ok)}
+.inex.no{background:rgba(154,161,201,.12);color:var(--muted)}
+footer{margin-top:80px;color:var(--dim);font-size:.85rem;text-align:center}
+
+@media print{
+  .side,.seq-controls,.toggle{display:none}
+  body{background:#fff;color:#000}
+  .layout{grid-template-columns:1fr}
+  section.step{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ===== ניווט ===== -->
+<aside class="side">
+  <h4>מערך השיעור</h4>
+  <ol id="toc">
+    <li><a href="#s0">פתיחה: הבעיה</a></li>
+    <li><a href="#s1">מה זה MCP</a></li>
+    <li><a href="#s2">מי מדבר עם מי</a></li>
+    <li><a href="#s3">למה זה "פרוטוקול"</a></li>
+    <li><a href="#s4">מה הפרוטוקול כולל</a></li>
+    <li><a href="#s5">סיור צעד-אחר-צעד</a></li>
+    <li><a href="#s6">ה-description וההקשר</a></li>
+    <li><a href="#s7">תפקיד הספרייה</a></li>
+    <li><a href="#s8">חיבור ל-Claude ולאחרים</a></li>
+    <li><a href="#s9">בדיקת הבנה</a></li>
+    <li><a href="#s10">המשימה שלכן</a></li>
+  </ol>
+  <div class="total">⏱ סה"כ כ-<b>100 דקות</b><br>כולל הדגמה חיה על <span class="tag">git-mcp-server</span></div>
+  <label class="toggle"><input type="checkbox" id="teacherToggle" checked> הצג הערות למרצה</label>
+</aside>
+
+<main>
+
+<!-- ===== פתיח ===== -->
+<header class="hero">
+  <div class="eyebrow">MODEL CONTEXT PROTOCOL · שיעור יסוד</div>
+  <h1>‏<span class="mcp">MCP</span><br>השפה המשותפת<br>בין מודל לעולם</h1>
+  <p class="lead">לפני שכל אחת בונה שרת משלה, נבין מה בעצם קורה מתחת למכסה המנוע: מי מפעיל את מי, מה עובר על החוט, מתי המודל "רואה" את הכלים שלנו, ומה הספרייה שאנחנו מייבאות עושה בשבילנו.</p>
+
+  <div class="legend">
+    <span class="chip"><span class="dot" style="background:var(--user)"></span>משתמשת</span>
+    <span class="chip"><span class="dot" style="background:var(--llm)"></span>המודל (LLM)</span>
+    <span class="chip"><span class="dot" style="background:var(--host)"></span>Host + Client (למשל Claude Desktop)</span>
+    <span class="chip"><span class="dot" style="background:var(--server)"></span>MCP Server (הקוד שלכן)</span>
+    <span class="chip"><span class="dot" style="background:var(--wire)"></span>החוט: JSON-RPC</span>
+  </div>
+
+  <div class="goals">
+    <div class="goal"><b>בסוף השיעור תדעו</b>להסביר מה זה MCP ולמה הוא פרוטוקול ולא ספרייה</div>
+    <div class="goal"><b>תוכלו לשרטט</b>את מי שמתקשר מול מי, ומי מתזמן את מי</div>
+    <div class="goal"><b>תבינו</b>מתי ה-description נטען להקשר של המודל ולמה הוא קריטי</div>
+    <div class="goal"><b>תדעו לחבר</b>שרת ל-Claude Desktop, ל-Claude Code ולכלים אחרים</div>
+  </div>
+</header>
+
+<!-- ===== 0: הבעיה ===== -->
+<section class="step" id="s0">
+  <div class="step-head">
+    <div class="num">00</div>
+    <div><h2>פתיחה: הבעיה שבגללה MCP נולד</h2><div class="q">למה לא פשוט "לתת למודל לקרוא ל-API"?</div></div>
+    <span class="time">⏱ 8 דק׳</span>
+  </div>
+
+  <div class="nxm">
+    <div class="card">
+      <h3 class="c-server">לפני: N × M חיבורים</h3>
+      <svg viewBox="0 0 300 200" aria-label="כל אפליקציה מחוברת לכל כלי בנפרד">
+        <g font-family="Assistant" font-size="12" fill="#eef0fb" text-anchor="middle">
+          <g id="apps">
+            <rect x="215" y="15" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="34">Claude</text>
+            <rect x="215" y="62" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="81">ChatGPT</text>
+            <rect x="215" y="109" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="128">Cursor</text>
+            <rect x="215" y="156" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="175">VS Code</text>
+          </g>
+          <g stroke="#ff6b8b" stroke-opacity=".55" stroke-width="1.2">
+            <line x1="215" y1="29" x2="85" y2="29"/><line x1="215" y1="29" x2="85" y2="76"/><line x1="215" y1="29" x2="85" y2="123"/><line x1="215" y1="29" x2="85" y2="170"/>
+            <line x1="215" y1="76" x2="85" y2="29"/><line x1="215" y1="76" x2="85" y2="76"/><line x1="215" y1="76" x2="85" y2="123"/><line x1="215" y1="76" x2="85" y2="170"/>
+            <line x1="215" y1="123" x2="85" y2="29"/><line x1="215" y1="123" x2="85" y2="76"/><line x1="215" y1="123" x2="85" y2="123"/><line x1="215" y1="123" x2="85" y2="170"/>
+            <line x1="215" y1="170" x2="85" y2="29"/><line x1="215" y1="170" x2="85" y2="76"/><line x1="215" y1="170" x2="85" y2="123"/><line x1="215" y1="170" x2="85" y2="170"/>
+          </g>
+          <rect x="10" y="15" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="34">Git</text>
+          <rect x="10" y="62" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="81">Jira</text>
+          <rect x="10" y="109" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="128">DB</text>
+          <rect x="10" y="156" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="175">Email</text>
+        </g>
+      </svg>
+      <p class="c-muted" style="font-size:.95rem">4 אפליקציות × 4 כלים = <b>16 אינטגרציות</b> שונות, כל אחת בפורמט אחר, וכל אחת נשברת בנפרד.</p>
+    </div>
+    <div class="vs">←</div>
+    <div class="card">
+      <h3 class="c-wire">אחרי: N + M</h3>
+      <svg viewBox="0 0 300 200" aria-label="כל אפליקציה וכל כלי מדברים בשפה אחת">
+        <g font-family="Assistant" font-size="12" fill="#eef0fb" text-anchor="middle">
+          <g stroke="#3ee0c5" stroke-width="1.6">
+            <line x1="215" y1="29" x2="170" y2="100"/><line x1="215" y1="76" x2="170" y2="100"/><line x1="215" y1="123" x2="170" y2="100"/><line x1="215" y1="170" x2="170" y2="100"/>
+            <line x1="85" y1="29" x2="130" y2="100"/><line x1="85" y1="76" x2="130" y2="100"/><line x1="85" y1="123" x2="130" y2="100"/><line x1="85" y1="170" x2="130" y2="100"/>
+          </g>
+          <rect x="215" y="15" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="34">Claude</text>
+          <rect x="215" y="62" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="81">ChatGPT</text>
+          <rect x="215" y="109" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="128">Cursor</text>
+          <rect x="215" y="156" width="75" height="28" rx="6" fill="#1c2142" stroke="#ffb547"/><text x="252" y="175">VS Code</text>
+          <rect x="120" y="80" width="60" height="40" rx="20" fill="#0d1020" stroke="#3ee0c5" stroke-width="2"/><text x="150" y="105" font-family="JetBrains Mono" font-weight="600" fill="#3ee0c5">MCP</text>
+          <rect x="10" y="15" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="34">Git</text>
+          <rect x="10" y="62" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="81">Jira</text>
+          <rect x="10" y="109" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="128">DB</text>
+          <rect x="10" y="156" width="75" height="28" rx="6" fill="#1c2142" stroke="#ff6b8b"/><text x="47" y="175">Email</text>
+        </g>
+      </svg>
+      <p class="c-muted" style="font-size:.95rem">כל אפליקציה לומדת לדבר MCP פעם אחת, כל כלי חושף MCP פעם אחת: <b>8 מימושים</b>, וכולם מתחברים לכולם.</p>
+    </div>
+  </div>
+
+  <div class="big-idea">‏MCP הוא ה-<em>USB-C</em> של עולם ה-AI: שקע אחד סטנדרטי, ולא משנה מי ייצר את המכשיר.</div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li><b>שאלת פתיחה לכיתה:</b> "המודל יודע לכתוב קוד מצוין. למה הוא לא יכול פשוט לעשות <span class="tag">git push</span> בעצמו?" (תשובה: מודל רק מייצר טקסט. אין לו ידיים. מישהו צריך להריץ בשבילו.)</li>
+      <li>לפני USB היה מטען שונה לכל טלפון. זו בדיוק התמונה של אינטגרציות AI לפני MCP.</li>
+      <li>‏MCP פורסם על ידי Anthropic בסוף 2024 כתקן פתוח, ומאז אומץ על ידי OpenAI, Google, Microsoft ואחרים.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 1: מה זה ===== -->
+<section class="step" id="s1">
+  <div class="step-head">
+    <div class="num">01</div>
+    <div><h2>אז מה זה MCP?</h2><div class="q">הגדרה אחת שצריך לזכור</div></div>
+    <span class="time">⏱ 7 דק׳</span>
+  </div>
+
+  <div class="big-idea"><em>Model Context Protocol</em> הוא פרוטוקול תקשורת פתוח שמגדיר <em>איך</em> אפליקציית AI מגלה כלים ומידע חיצוניים, <em>ואיך</em> היא מפעילה אותם, בשפה אחידה.</div>
+
+  <div class="cols">
+    <div class="card">
+      <h3>‏MCP <span class="c-ok">הוא</span></h3>
+      <ul class="clean">
+        <li>‏<b>מפרט (spec)</b>: מסמך שמגדיר אילו הודעות קיימות, מה המבנה שלהן ובאיזה סדר שולחים אותן (<a href="#spec">ראו למטה</a>)</li>
+        <li>‏<b>חוזה</b> בין שני צדדים: Client ו-Server</li>
+        <li>‏<b>בלתי תלוי בשפה</b>: שרת בפייתון, לקוח ב-TypeScript, ושניהם מבינים זה את זה</li>
+        <li>‏<b>בלתי תלוי במודל</b>: אותו שרת עובד עם Claude, GPT, Gemini</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>‏MCP <span class="c-server">אינו</span></h3>
+      <ul class="clean">
+        <li>לא ספרייה (<span class="tag">mcp</span> בפייתון היא רק <i>מימוש</i> אחד של הפרוטוקול)</li>
+        <li>לא מודל ולא AI. אין בו שום "בינה"</li>
+        <li>לא מחליף REST API. לרוב השרת שלכן <i>עוטף</i> API קיים</li>
+        <li>לא משהו שהמודל "מריץ". המודל רק <i>מבקש</i>, ומישהו אחר מבצע</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" id="spec" style="margin-top:24px;border-inline-start:4px solid var(--wire)">
+    <h3>📜 המפרט: איפה הוא, ומי "עונה" עליו?</h3>
+    <div class="cols">
+      <div>
+        <p style="margin-top:0"><b class="c-wire">אפשר לראות אותו?</b> כן, הוא פתוח לכולם:</p>
+        <ul class="clean">
+          <li>האתר הרשמי: <a href="https://modelcontextprotocol.io/specification" target="_blank" rel="noopener">modelcontextprotocol.io/specification</a>. מסמך קריא עם פרק לכל נושא: Lifecycle, Transports, Tools, Resources, Prompts.</li>
+          <li>המקור המחייב הוא קובץ סכמה (<span class="tag">schema.ts</span> וגם <span class="tag">schema.json</span>) שמגדיר כל הודעה עד רמת השדה, בריפו <a href="https://github.com/modelcontextprotocol/modelcontextprotocol" target="_blank" rel="noopener">modelcontextprotocol/modelcontextprotocol</a>.</li>
+          <li>יש לו גרסאות לפי תאריך (למשל <span class="tag">2025-06-18</span>), בדיוק כמו ה-<span class="tag">protocolVersion</span> בהודעת ה-initialize.</li>
+        </ul>
+      </div>
+      <div>
+        <p style="margin-top:0"><b class="c-wire">השרת אמור לענות עליו?</b> לא. המפרט הוא לא הודעה שנשלחת. הוא <b>ספר החוקים</b> ששני הצדדים מממשים.</p>
+        <ul class="clean">
+          <li>השרת עונה על <b>הודעות</b> (<span class="tag">initialize</span>, <span class="tag">tools/list</span>, <span class="tag">tools/call</span>), ובמבנה שהמפרט קובע.</li>
+          <li>בדיוק כמו שאתר לא "עונה על תקן HTTP", אלא עונה לבקשות HTTP <i>לפי</i> התקן.</li>
+          <li>את העבודה הזו עושה <b>הספרייה</b>: היא מממשת את המפרט, ואתן כותבות רק את הפונקציות.</li>
+          <li>המקום היחיד שבו המפרט "מופיע" בשיחה: ב-<span class="tag">initialize</span> שני הצדדים מסכימים לפי איזו גרסה שלו הם עובדים.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <p>מומלץ לפתוח את אתר המפרט בכיתה, בפרק <b>Server Features ← Tools</b>, ולהראות שהודעות <span class="tag">tools/list</span> ו-<span class="tag">tools/call</span> שנראה בהמשך מופיעות שם בדיוק כך. זה ממחיש שהספרייה לא ממציאה כלום, היא רק מממשת מסמך.</p>
+    <p>האנלוגיה שהכי עובדת: <b>HTTP</b>. HTTP הוא פרוטוקול; <span class="tag">requests</span> ו-<span class="tag">Flask</span> הן ספריות שמממשות אותו. באותו אופן MCP הוא הפרוטוקול, ו-<span class="tag">FastMCP</span> היא הספרייה. אף אחת מכן לא כותבת HTTP ידנית, ואף אחת לא תכתוב JSON-RPC ידנית. אבל צריך להבין מה עובר על החוט כדי לדבג.</p>
+  </details>
+</section>
+
+<!-- ===== 2: מי מדבר עם מי ===== -->
+<section class="step" id="s2">
+  <div class="step-head">
+    <div class="num">02</div>
+    <div><h2>מי מדבר עם מי, ומי מתזמן את מי</h2><div class="q">ארבע דמויות, ורק שתיים מהן מדברות MCP</div></div>
+    <span class="time">⏱ 12 דק׳</span>
+  </div>
+
+  <div class="roles">
+    <div class="role" style="--c:var(--user)">
+      <h3>המשתמשת</h3>
+      <div class="ex">את, מול חלון הצ'אט</div>
+      <p>כותבת בקשה בשפה טבעית. לא יודעת (ולא צריכה לדעת) שיש MCP בכלל.</p>
+    </div>
+    <div class="role" style="--c:var(--llm)">
+      <h3>המודל (LLM)</h3>
+      <div class="ex">Claude, GPT, Gemini…</div>
+      <p><b>מחליט</b> איזה כלי להפעיל ועם אילו פרמטרים. אבל רק מייצר טקסט מובנה. <b>לא מריץ כלום ולא מדבר MCP.</b></p>
+    </div>
+    <div class="role" style="--c:var(--host)">
+      <h3>‏Host + Client</h3>
+      <div class="ex">Claude Desktop, Claude Code, Cursor, VS Code</div>
+      <p>ה"מנצח על התזמורת". מפעיל את השרתים, מחזיק client אחד לכל שרת, מדבר עם המודל, מבקש אישור מהמשתמשת ומבצע את הקריאות בפועל.</p>
+    </div>
+    <div class="role" style="--c:var(--server)">
+      <h3>‏MCP Server</h3>
+      <div class="ex">הקוד שאתן כותבות</div>
+      <p>תוכנית שחושפת יכולות (tools, resources, prompts). <b>פסיבית</b>: מחכה לבקשות, מבצעת ומחזירה תשובה.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:24px;border-inline-start:4px solid var(--host)">
+    <h3 class="c-host">אז מה ההבדל בין Host ל-Client?</h3>
+    <p style="margin-top:0">שניהם בתוך אותה תוכנה (למשל Claude Desktop), אבל יש להם תפקידים שונים. אנלוגיה: <b>ה-Host הוא המשרד, וכל Client הוא קו טלפון ייעודי לספק אחד.</b> המשרד מחליט מה להזמין ומדבר עם הלקוחה. קו הטלפון רק יודע לחייג לספק שלו ולהעביר הודעות בשפה המוסכמת.</p>
+    <div class="cols">
+      <table class="cmp">
+        <tr><th></th><th class="c-host">Host</th><th class="c-host">Client</th></tr>
+        <tr><td>מה זה</td><td>האפליקציה כולה</td><td>רכיב (אובייקט) בתוך האפליקציה</td></tr>
+        <tr><td>כמה יש</td><td>אחד</td><td>אחד <b>לכל שרת</b> (חיבור 1:1)</td></tr>
+        <tr><td>עם מי מדבר</td><td>המשתמשת, המודל, וה-Clients שלו</td><td>רק עם השרת שלו, ב-JSON-RPC</td></tr>
+        <tr><td>מה עושה</td><td>ממשק, שליחה למודל, הזרקת כלים להקשר, בקשת אישור, הרשאות, איחוד כלים מכל השרתים</td><td>‏initialize, ‏tools/list, ‏tools/call, התאמת id לתשובה, ניהול החיבור</td></tr>
+        <tr><td>מחליט משהו?</td><td>כן: מה לשלוח, מה לאשר</td><td>לא. מבצע מה שה-Host מבקש</td></tr>
+      </table>
+      <div>
+        <div class="code-label">כך נראה Client בקוד (בתוך Host שכתוב בפייתון, מפושט)</div>
+<pre><span class="k">from</span> mcp <span class="k">import</span> ClientSession, StdioServerParameters
+<span class="k">from</span> mcp.client.stdio <span class="k">import</span> stdio_client
+
+params = StdioServerParameters(
+    command=<span class="s">"python"</span>, args=[<span class="s">"main.py"</span>])
+
+<span class="c"># the Host spawns the server and opens a Client to it</span>
+<span class="k">async with</span> stdio_client(params) <span class="k">as</span> (read, write):
+    <span class="k">async with</span> ClientSession(read, write) <span class="k">as</span> client:
+        <span class="k">await</span> client.initialize()
+        tools = <span class="k">await</span> client.list_tools()
+        <span class="c"># ...Host sends tools to the LLM, LLM picks one...</span>
+        res = <span class="k">await</span> client.call_tool(<span class="s">"git_diff"</span>,
+                                     {<span class="s">"repo_dir"</span>: <span class="s">"~/proj"</span>})</pre>
+        <p class="c-muted" style="font-size:.9rem;margin:4px 0 0">כל השאר (חלון הצ'אט, הקריאה למודל, כפתור "אשר") הוא ה-Host. עם 3 שרתים, ה-Host יחזיק 3 אובייקטי <span class="tag">ClientSession</span>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h3>מי מתזמן את מי?</h3>
+      <ul class="timeline">
+        <li style="--c:var(--host)"><b class="c-host">ה-Host מפעיל את השרת.</b> בחיבור מקומי (stdio) הוא מריץ אותו כ<b>תהליך-בן</b>: בדיוק כמו להקליד <span class="tag">python main.py</span>. השרת חי כל עוד ה-Host חי.</li>
+        <li style="--c:var(--host)"><b class="c-host">ה-Client פותח את השיחה.</b> הוא שולח <span class="tag">initialize</span>; השרת לעולם לא "מתחיל" לבד.</li>
+        <li style="--c:var(--llm)"><b class="c-llm">המודל מחליט מתי</b> צריך כלי, ומחזיר בקשה מובנית ל-Host.</li>
+        <li style="--c:var(--host)"><b class="c-host">ה-Host מבצע</b>: (לפעמים אחרי אישור המשתמשת) שולח <span class="tag">tools/call</span> לשרת.</li>
+        <li style="--c:var(--server)"><b class="c-server">השרת מריץ את הפונקציה</b> ומחזיר תוצאה. ה-Host מכניס אותה בחזרה להקשר של המודל.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>שלוש טעויות נפוצות</h3>
+      <p><b class="c-server">✗ "המודל מתחבר לשרת"</b><br>המודל אף פעם לא רואה את השרת. הוא רואה רק טקסט שה-Host שם לו בהקשר.</p>
+      <p><b class="c-server">✗ "השרת קורא למודל"</b><br>בדרך כלל לא. השרת רק עונה. (יש יכולת מתקדמת בשם <i>sampling</i> שבה שרת מבקש מה-Client להפעיל את המודל, ותמיד דרך ה-Client.)</p>
+      <p><b class="c-server">✗ "Client זה האפליקציה"</b><br>ה-Host הוא האפליקציה. בתוכה רצים כמה Clients: <b>אחד לכל שרת</b>, בחיבור 1:1.</p>
+    </div>
+  </div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li><b>תרגיל משחק תפקידים (3 דק׳):</b> ארבע מתנדבות, כל אחת עם שלט: משתמשת, מודל, Host, שרת. המודל מורשה רק לכתוב פתקים ולהעביר ל-Host. רק ה-Host מורשה לדבר עם השרת. זה מקבע את הרעיון שהמודל "בלי ידיים".</li>
+      <li>להדגיש: ב-Claude Desktop, אם מחוברים 3 שרתים, רצים ברקע 3 תהליכי פייתון/נוד. אפשר להראות ב-Task Manager.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 3: פרוטוקול ===== -->
+<section class="step" id="s3">
+  <div class="step-head">
+    <div class="num">03</div>
+    <div><h2>למה זה "פרוטוקול תקשורת"?</h2><div class="q">שכבת התעבורה, פורמט ההודעות ומחזור החיים</div></div>
+    <span class="time">⏱ 12 דק׳</span>
+  </div>
+
+  <p>פרוטוקול תקשורת עונה על שלוש שאלות: <b>באיזה ערוץ</b> מדברים, <b>באיזו שפה</b> כותבים כל הודעה, ו<b>באיזה סדר</b> ההודעות מגיעות. MCP עונה על שלושתן:</p>
+
+  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card">
+      <h3 class="c-wire">1. הערוץ: Transport</h3>
+      <p>‏<b><span class="tag">stdio</span></b>: השרת רץ כתהליך מקומי; ההודעות עוברות ב-stdin/stdout, שורה אחת לכל הודעה. זה מה שנשתמש בו.</p>
+      <p>‏<b><span class="tag">Streamable HTTP</span></b>: השרת רץ מרחוק כשירות רשת; ההודעות עוברות ב-HTTP POST (עם אפשרות ל-streaming).</p>
+    </div>
+    <div class="card">
+      <h3 class="c-wire">2. השפה: JSON-RPC 2.0</h3>
+      <p>כל הודעה היא אובייקט JSON מאחד משלושה סוגים:</p>
+      <ul class="clean">
+        <li><b>Request</b>: יש <span class="tag">id</span>, מצפה לתשובה</li>
+        <li><b>Response</b>: אותו <span class="tag">id</span>, עם <span class="tag">result</span> או <span class="tag">error</span></li>
+        <li><b>Notification</b>: אין <span class="tag">id</span>, "יריתי ושכחתי"</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="c-wire">3. הסדר: Lifecycle</h3>
+      <ol style="padding-inline-start:1.2em;margin:0">
+        <li><b>אתחול</b>: לחיצת ידיים, מסכימים על גרסה ועל יכולות</li>
+        <li><b>פעולה</b>: גילוי כלים, קריאות, תשובות</li>
+        <li><b>סיום</b>: ה-Host סוגר את הערוץ / מסיים את התהליך</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:24px">
+    <div>
+      <div class="code-label">→ Client שולח (Request)</div>
+<pre>{
+  <span class="p">"jsonrpc"</span>: <span class="s">"2.0"</span>,
+  <span class="p">"id"</span>: <span class="n">1</span>,
+  <span class="p">"method"</span>: <span class="s">"initialize"</span>,
+  <span class="p">"params"</span>: {
+    <span class="p">"protocolVersion"</span>: <span class="s">"2025-06-18"</span>,
+    <span class="p">"capabilities"</span>: { <span class="p">"elicitation"</span>: {} },
+    <span class="p">"clientInfo"</span>: { <span class="p">"name"</span>: <span class="s">"claude-desktop"</span>, <span class="p">"version"</span>: <span class="s">"…"</span> }
+  }
+}</pre>
+    </div>
+    <div>
+      <div class="code-label">← Server עונה (Response, אותו id)</div>
+<pre>{
+  <span class="p">"jsonrpc"</span>: <span class="s">"2.0"</span>,
+  <span class="p">"id"</span>: <span class="n">1</span>,
+  <span class="p">"result"</span>: {
+    <span class="p">"protocolVersion"</span>: <span class="s">"2025-06-18"</span>,
+    <span class="p">"capabilities"</span>: { <span class="p">"tools"</span>: { <span class="p">"listChanged"</span>: <span class="n">true</span> } },
+    <span class="p">"serverInfo"</span>: { <span class="p">"name"</span>: <span class="s">"git-mcp-server"</span> }
+  }
+}</pre>
+    </div>
+  </div>
+  <div class="code-label">→ Client מאשר (Notification, בלי id)</div>
+<pre>{ <span class="p">"jsonrpc"</span>: <span class="s">"2.0"</span>, <span class="p">"method"</span>: <span class="s">"notifications/initialized"</span> }</pre>
+
+  <div class="warn"><b>⚠ מלכודת קלאסית ב-stdio:</b> מכיוון ש-stdout הוא ערוץ התקשורת, <span class="tag">print()</span> בשרת שולח זבל לתוך הפרוטוקול ושובר את החיבור. לוגים כותבים רק ל-<span class="tag">stderr</span> (למשל <span class="tag">logging</span> או <span class="tag">print(..., file=sys.stderr)</span>).</div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li>‏"capabilities negotiation" = כל צד מצהיר מה הוא יודע לעשות. שרת שלא הצהיר <span class="tag">tools</span> לא יישאל על כלים. זה מה שמאפשר לפרוטוקול להתפתח בלי לשבור גרסאות ישנות.</li>
+      <li>הדגמה חיה מומלצת: להריץ <span class="tag">python main.py</span> בטרמינל ולהדביק ידנית את הודעת ה-initialize. השרת עונה. זה רגע ה"אהה": זה באמת רק טקסט על stdin.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 4: מה כולל ===== -->
+<section class="step" id="s4">
+  <div class="step-head">
+    <div class="num">04</div>
+    <div><h2>מה הפרוטוקול כולל?</h2><div class="q">אבני הבניין (Primitives), ומי שולט בכל אחת</div></div>
+    <span class="time">⏱ 8 דק׳</span>
+  </div>
+
+  <h3 class="c-server">מה שהשרת חושף</h3>
+  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card" style="border-top:3px solid var(--server)">
+      <span class="inex yes">✓ בדוגמה שלנו: 7 כלים</span>
+      <h3>🔧 Tools</h3>
+      <p class="c-muted" style="margin:0 0 6px">פעולות שמבצעות משהו</p>
+      <p>‏<span class="tag">git_commit</span>, <span class="tag">send_email</span> (מהפרויקט), <span class="tag">query_db</span> (דוגמה כללית)</p>
+      <p><b>מי מחליט להפעיל?</b> <span class="c-llm">המודל</span></p>
+      <p class="mono" style="font-size:.8rem;color:var(--dim);direction:ltr;text-align:left">tools/list · tools/call</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--server)">
+      <span class="inex no">✗ לא בדוגמה שלנו</span>
+      <h3>📄 Resources</h3>
+      <p class="c-muted" style="margin:0 0 6px">מידע לקריאה בלבד, לפי URI</p>
+      <p>קובץ, סכמת DB, <span class="tag">git://repo/README</span></p>
+      <p><b>מי מחליט לצרף?</b> <span class="c-host">האפליקציה / המשתמשת</span></p>
+      <p class="mono" style="font-size:.8rem;color:var(--dim);direction:ltr;text-align:left">resources/list · resources/read</p>
+    </div>
+    <div class="card" style="border-top:3px solid var(--server)">
+      <span class="inex no">✗ לא בדוגמה שלנו</span>
+      <h3>💬 Prompts</h3>
+      <p class="c-muted" style="margin:0 0 6px">תבניות הנחיה מוכנות</p>
+      <p>‏"סקירת קוד", "כתיבת הודעת commit"</p>
+      <p><b>מי בוחרת?</b> <span>המשתמשת</span> (למשל כ-slash command)</p>
+      <p class="mono" style="font-size:.8rem;color:var(--dim);direction:ltr;text-align:left">prompts/list · prompts/get</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px;border-inline-start:4px solid var(--ok)">
+    <h3>בדוגמה שלנו: רק Tools</h3>
+    <p style="margin-top:0">ב-<span class="tag">git-mcp-server</span> יש 7 פונקציות עם <span class="tag">@mcp.tool</span>: <span class="tag">git_status</span>, <span class="tag">git_clone</span>, <span class="tag">git_diff</span>, <span class="tag">git_commit</span>, <span class="tag">git_push</span>, <span class="tag">open_pr_to_base</span>, <span class="tag">send_email</span>. אין בו Resources ואין Prompts. כך נראו שלושת הסוגים אם היינו מוסיפות את השניים החסרים לאותו קובץ (להמחשה בלבד, הקוד לא קיים בפרויקט):</p>
+    <div class="code-label">main.py: אותה ספרייה, אותו דקורטור, רק מי שמפעיל שונה</div>
+<pre><span class="c"># Tool: exists in our project. The LLM decides to call it.</span>
+<span class="d">@mcp.tool</span>(description=<span class="s">"Return repository status using 'git status --porcelain'..."</span>)
+<span class="k">async def</span> <span class="f">git_status</span>(repo_dir: <span class="n">str</span>, timeout_sec: <span class="n">int</span> = <span class="n">30</span>) -> <span class="n">dict</span>:
+    ...
+
+<span class="c"># Resource: NOT in our project. Read-only data the app / user attaches to context.</span>
+<span class="d">@mcp.resource</span>(<span class="s">"git://{repo_dir}/log"</span>)
+<span class="k">def</span> <span class="f">recent_log</span>(repo_dir: <span class="n">str</span>) -> <span class="n">str</span>:
+    <span class="s">"""Last 20 commits of the repository."""</span>
+    <span class="k">return</span> git.log(repo_dir, <span class="n">20</span>)   <span class="c"># GitService has no log() today</span>
+
+<span class="c"># Prompt: NOT in our project. A ready-made template the user picks (e.g. slash command).</span>
+<span class="d">@mcp.prompt</span>()
+<span class="k">def</span> <span class="f">write_commit_message</span>(repo_dir: <span class="n">str</span>) -> <span class="n">str</span>:
+    <span class="s">"""Draft a commit message from the current diff."""</span>
+    <span class="k">return</span> <span class="s">f"Run git_diff on {repo_dir} and write a short, clear commit message."</span></pre>
+    <p class="c-muted" style="font-size:.92rem;margin-bottom:0">שימו לב ל-Prompt: הוא לא מריץ כלום בעצמו. הוא רק מנסח הוראה שהמשתמשת שולחת למודל, והמודל מצדו יחליט להפעיל את ה-Tool <span class="tag">git_diff</span>.</p>
+  </div>
+
+  <h3 class="c-host" style="margin-top:28px">מה שה-Client יכול להציע לשרת (מתקדם)</h3>
+  <div class="cols" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card"><b>Sampling</b>: השרת מבקש "תפעיל בשבילי את המודל". השרת לא צריך מפתח API משלו.</div>
+    <div class="card"><b>Elicitation</b>: השרת מבקש מידע נוסף מהמשתמשת באמצע פעולה ("לאיזה branch?").</div>
+    <div class="card"><b>Roots</b>: ה-Client מודיע לשרת באילו תיקיות מותר לו לעבוד.</div>
+  </div>
+
+  <p style="margin-top:20px">ובנוסף: <b>Notifications</b> (למשל <span class="tag">notifications/tools/list_changed</span> כשרשימת הכלים השתנתה), <b>progress</b> לפעולות ארוכות, <b>logging</b> ו-<b>cancellation</b>.</p>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <p>בפרויקט שלהן הן יתמקדו כמעט רק ב-<b>Tools</b>. את השאר חשוב להכיר כדי שיבינו את התמונה, אבל לא להעמיק. המשפט לזכור: <i>Tools = המודל שולט, Resources = האפליקציה שולטת, Prompts = המשתמשת שולטת.</i></p>
+  </details>
+</section>
+
+<!-- ===== 5: סיור ===== -->
+<section class="step" id="s5">
+  <div class="step-head">
+    <div class="num">05</div>
+    <div><h2>סיור צעד-אחר-צעד: מה קורה כשאומרים "תעשה commit"</h2><div class="q">לחצו "הבא" ועקבו אחרי ההודעות על החוט</div></div>
+    <span class="time">⏱ 15 דק׳</span>
+  </div>
+
+  <div class="seq-wrap">
+    <div class="seq-controls">
+      <button id="prev">→ הקודם</button>
+      <button id="next" class="primary">הבא ←</button>
+      <button id="reset">התחלה מחדש</button>
+      <button id="all">הצג הכל</button>
+      <span class="progress" id="prog"></span>
+    </div>
+    <svg id="seq" viewBox="0 0 1000 560" role="img" aria-label="דיאגרמת רצף של תקשורת MCP"></svg>
+    <div class="seq-detail">
+      <div>
+        <span class="phase" id="dPhase"></span>
+        <h4 id="dTitle"></h4>
+        <p id="dText" style="margin:0"></p>
+      </div>
+      <div><pre id="dCode" style="margin:0;min-height:180px"></pre></div>
+    </div>
+  </div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li>לעצור אחרי <b>שלב 6</b> ולשאול: "עכשיו, איפה נמצא ה-description של git_diff?" (תשובה: אצל ה-Host. עוד לא אצל המודל.)</li>
+      <li>לעצור אחרי <b>שלב 9</b> ולשאול: "מי באמת יריץ את git diff?" (השרת, אחרי שה-Host ביקש. המודל רק כתב JSON.)</li>
+      <li>להראות ששלבים 1–6 קורים <b>פעם אחת</b> בעליית האפליקציה, ושלבים 7–13 חוזרים <b>בכל</b> הודעה של המשתמשת. המודל יכול לבקש כמה כלים ברצף (diff ← commit ← push) לפני שהוא עונה.</li>
+      <li><b>פעם אחת לכל שרת, לא לכל כלי:</b> שלבים 1–6 רצים מול כל שרת בנפרד, ו-<span class="tag">tools/list</span> אחד מחזיר את כל הכלים שלו. ב-Claude Code זה קורה בכל הפעלה של <span class="tag">claude</span>; ב-Claude Desktop בעליית האפליקציה.</li>
+      <li><b>אתחול מול גילוי:</b> באתחול (2–4) מסכימים על גרסה ומצהירים על יכולות ("יש לי tools"). בגילוי (5–6) מקבלים את הרשימה המלאה. אנלוגיה: "שלום, אני ספק ויש לי קטלוג", ואחר כך "תשלח לי את הקטלוג".</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 6: description ===== -->
+<section class="step" id="s6">
+  <div class="step-head">
+    <div class="num">06</div>
+    <div><h2>מי קורא את ה-description, ומתי הוא נכנס להקשר?</h2><div class="q">השאלה הכי חשובה לכתיבת שרת טוב</div></div>
+    <span class="time">⏱ 12 דק׳</span>
+  </div>
+
+  <div class="big-idea">ה-description הוא <em>לא תיעוד למפתחות</em>. הוא <em>prompt</em> שנכתב בשביל המודל, והוא הדבר היחיד שהמודל יודע על הכלי שלכן.</div>
+
+  <div class="ctx">
+    <div>
+      <h3>מסלול החיים של description</h3>
+      <ul class="timeline">
+        <li style="--c:var(--server)"><b class="c-server">כתיבה:</b> אתן כותבות אותו בקוד (ב-<span class="tag">@mcp.tool(description=…)</span> או ב-docstring).</li>
+        <li style="--c:var(--host)"><b class="c-host">חיבור (פעם אחת):</b> כשה-Host עולה, ה-Client שולח <span class="tag">tools/list</span> ומקבל את השם, ה-description וה-<span class="tag">inputSchema</span> של כל כלי. ה-Host שומר אותם.</li>
+        <li style="--c:var(--llm)"><b class="c-llm">כל תור בשיחה:</b> ה-Host שולח למודל את ההיסטוריה <b>יחד עם הגדרות כל הכלים</b>. המודל קורא את ה-descriptions ומחליט אם ואיזה כלי להפעיל.</li>
+        <li style="--c:var(--llm)"><b class="c-llm">מילוי פרמטרים:</b> המודל משתמש ב-<span class="tag">inputSchema</span> (כולל ה-description של כל שדה) כדי לבנות את ה-arguments.</li>
+        <li style="--c:var(--wire)"><b class="c-wire">שינוי:</b> שיניתן description? ה-Host לא ידע עד שיתחבר מחדש (הפעלה מחדש של האפליקציה), או עד שהשרת ישלח <span class="tag">list_changed</span>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>מה המודל "רואה" בפועל</h3>
+      <div class="window">
+        <div class="bar">context window · turn #1</div>
+        <div class="blk sys"><span class="lbl">SYSTEM</span>הוראות המערכת של Claude Desktop</div>
+        <div class="blk tools"><span class="lbl">TOOLS (from tools/list)</span>
+          <span class="mono" style="font-size:.8rem;direction:ltr;display:block;text-align:left">git_status: "Return repository status…"<br>git_diff: "Show git diff… Use when…"<br>git_commit: "Stage all changes and…"<br>… + inputSchema לכל אחד</span>
+        </div>
+        <div class="blk msg"><span class="lbl">USER</span>תעשה commit לשינויים שלי בתיקייה ~/proj</div>
+        <div class="blk res"><span class="lbl">TOOL RESULT (after tools/call)</span><span class="mono" style="font-size:.8rem;direction:ltr;display:block;text-align:left">{"ok": true, "data": {"diff": "…"}}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:24px">
+    <div class="card">
+      <h3>השלכות מעשיות</h3>
+      <ul class="clean">
+        <li>‏<b>עולה טוקנים:</b> כל description נשלח בכל תור. 50 כלים עם descriptions ארוכים = הקשר עמוס ויקר. (חלק מה-Hosts, כמו Claude Code, טוענים הגדרות כלים רק לפי צורך כשיש הרבה כאלה.)</li>
+        <li>‏<b>גם התוצאה נכנסת להקשר:</b> לכן ב-<span class="tag">git_diff</span> יש <span class="tag">max_chars</span>. תוצאה של 2MB "תאכל" את כל ההקשר.</li>
+        <li>‏<b>שם הכלי חשוב:</b> <span class="tag">git_commit</span> ברור; <span class="tag">do_it</span> לא.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>מתכון ל-description טוב</h3>
+      <ul class="clean">
+        <li><b>מה</b> הכלי עושה, במשפט אחד</li>
+        <li>‏<b>Use when</b>: מתי לבחור בו (ומתי לא)</li>
+        <li><b>הסבר פרמטרים</b> שאינם מובנים מאליהם</li>
+        <li><b>מה חוזר</b>, כולל מקרי שגיאה</li>
+        <li><b>אילוצים</b>: "Refuses to open PR from main"</li>
+      </ul>
+      <p class="c-muted" style="font-size:.9rem;margin:6px 0 0">‏&lt;- בדיוק המבנה של הכלים ב-<span class="tag">main.py</span> שלנו.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:24px;border-inline-start:4px solid var(--llm)">
+    <h3 class="c-llm">מי ממלא את הפרמטרים?</h3>
+    <p style="margin-top:0"><b>המודל.</b> אבל חמישה גורמים נוגעים בפרמטרים בדרך, ולכל אחד תפקיד אחר. בדוגמה: המשתמשת כתבה "תעשה commit לשינויים ב-~/proj".</p>
+    <div class="flow">
+      <div class="st" style="--c:var(--server)"><span class="who">לפני הכל · את, בקוד</span><b>1. מגדירה</b>אילו פרמטרים קיימים, מה הטיפוס, מה חובה ומה ברירת המחדל. זה הופך ל-<span class="tag">inputSchema</span>.</div>
+      <div class="st" style="--c:var(--llm)"><span class="who">בזמן השיחה · המודל</span><b>2. ממלא את הערכים</b>לפי השיחה, ה-description וה-schema. את <span class="tag">"~/proj"</span> הוא לקח מההודעה של המשתמשת.</div>
+      <div class="st" style="--c:var(--host)"><span class="who">Host + Client</span><b>3. מעביר כמו שזה</b>לא ממציא ערכים. לפעמים מציג למשתמשת את הפרמטרים לאישור לפני השליחה.</div>
+      <div class="st" style="--c:var(--wire)"><span class="who">הספרייה, בצד השרת</span><b>4. בודקת ומשלימה</b>בודקת טיפוסים מול הסכמה. פרמטר רשות שלא נשלח מקבל את ברירת המחדל מהפונקציה (<span class="tag">timeout_sec=30</span>).</div>
+      <div class="st" style="--c:var(--server)"><span class="who">הקוד שלכן</span><b>5. ולידציה עסקית</b>‏Pydantic: "הנתיב קיים?", "timeout בין 1 ל-300?". אם לא, מחזירים שגיאה ברורה, והמודל יתקן וינסה שוב.</div>
+    </div>
+    <p style="margin-bottom:0"><b>ומה אם חסר מידע?</b> אם המשתמשת לא אמרה באיזו תיקייה, המודל אמור לשאול אותה. אבל הוא עלול גם לנחש. לכן כדאי לכתוב ב-description משפט כמו <span class="tag">If repo_dir is unknown, ask the user</span>. אפשרות מתקדמת: השרת עצמו מבקש את המידע מהמשתמשת דרך ה-Client (<i>elicitation</i>).</p>
+  </div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li><b>ניסוי חי (מומלץ מאוד):</b> לשנות את ה-description של <span class="tag">git_status</span> למשהו מעורפל ("does stuff with repo"), להפעיל מחדש את Claude Desktop, ולראות שהמודל מפסיק לבחור בו או בוחר בו בזמן הלא נכון. ואז להחזיר.</li>
+      <li>לשאול: "מי קורא את ה-description?" רוב הכיתה תגיד "המשתמשת" או "ה-Client". התשובה הנכונה: <b>ה-Client מעביר, ה-Host מזריק, המודל קורא.</b></li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 7: ספרייה ===== -->
+<section class="step" id="s7">
+  <div class="step-head">
+    <div class="num">07</div>
+    <div><h2>תפקיד הספרייה: איך פונקציה הופכת ל-Tool</h2><div class="q">מה <span class="tag">from mcp.server.fastmcp import FastMCP</span> עושה בשבילנו</div></div>
+    <span class="time">⏱ 13 דק׳</span>
+  </div>
+
+  <p>אתן כותבות <b>פונקציית פייתון רגילה</b>. הספרייה היא העטיפה שהופכת אותה לכלי שכל Host בעולם יודע לגלות ולהפעיל:</p>
+
+  <div class="transform">
+    <div>
+      <div class="code-label">main.py: מה שאתן כותבות</div>
+<pre><span class="k">from</span> mcp.server.fastmcp <span class="k">import</span> FastMCP
+
+mcp = FastMCP(<span class="s">"git-mcp-server"</span>)
+
+<span class="d">@mcp.tool</span>(description=<span class="s">"""
+Return repository status using
+'git status --porcelain'.
+Use when: you need to know if the
+working tree is clean...
+"""</span>)
+<span class="k">async def</span> <span class="f">git_status</span>(repo_dir: <span class="n">str</span>,
+                     timeout_sec: <span class="n">int</span> = <span class="n">30</span>) -> <span class="n">dict</span>:
+    res = git.status(repo_dir, timeout_sec)
+    <span class="k">return</span> res.model_dump()
+
+<span class="k">if</span> __name__ == <span class="s">"__main__"</span>:
+    mcp.run()   <span class="c"># stdio כברירת מחדל</span></pre>
+    </div>
+    <div class="arrow-big">←</div>
+    <div>
+      <div class="code-label">מה ה-Client מקבל ב-tools/list</div>
+<pre>{
+  <span class="p">"name"</span>: <span class="s">"git_status"</span>,
+  <span class="p">"description"</span>: <span class="s">"Return repository status using
+    'git status --porcelain'. Use when: …"</span>,
+  <span class="p">"inputSchema"</span>: {
+    <span class="p">"type"</span>: <span class="s">"object"</span>,
+    <span class="p">"properties"</span>: {
+      <span class="p">"repo_dir"</span>:    { <span class="p">"type"</span>: <span class="s">"string"</span> },
+      <span class="p">"timeout_sec"</span>: { <span class="p">"type"</span>: <span class="s">"integer"</span>,
+                       <span class="p">"default"</span>: <span class="n">30</span> }
+    },
+    <span class="p">"required"</span>: [<span class="s">"repo_dir"</span>]
+  }
+}</pre>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3>מי הפך מה למה?</h3>
+    <div class="map-row"><span>שם הפונקציה <span class="tag">git_status</span></span><span class="c-wire">←</span><span><span class="tag">name</span> של הכלי</span></div>
+    <div class="map-row"><span>הפרמטר <span class="tag">description=</span> (או ה-docstring)</span><span class="c-wire">←</span><span><span class="tag">description</span>: מה שהמודל קורא</span></div>
+    <div class="map-row"><span>‏Type hints: <span class="tag">str</span>, <span class="tag">int</span></span><span class="c-wire">←</span><span>‏<span class="tag">"type"</span> ב-JSON Schema</span></div>
+    <div class="map-row"><span>פרמטר בלי ברירת מחדל</span><span class="c-wire">←</span><span>נכנס ל-<span class="tag">required</span></span></div>
+    <div class="map-row"><span>ערך ברירת מחדל <span class="tag">= 30</span></span><span class="c-wire">←</span><span><span class="tag">"default": 30</span></span></div>
+    <div class="map-row"><span>הערך המוחזר <span class="tag">dict</span></span><span class="c-wire">←</span><span>‏<span class="tag">content</span> (+ <span class="tag">structuredContent</span>) בתשובת tools/call</span></div>
+  </div>
+
+  <h3 style="margin-top:28px">מה עוד הספרייה עושה, כדי שאתן לא תצטרכו</h3>
+  <div class="duties">
+    <div class="duty"><b>רישום (Registry)</b>הדקורטור שומר כל פונקציה ברשימה פנימית, וממנה עונים ל-<span class="tag">tools/list</span>.</div>
+    <div class="duty"><b>ניהול ה-Transport</b>קוראת שורות מ-stdin, כותבת ל-stdout (או מרימה שרת HTTP).</div>
+    <div class="duty"><b>JSON-RPC</b>מפענחת הודעות, מתאימה <span class="tag">id</span> לתשובה, מטפלת ב-notifications.</div>
+    <div class="duty"><b>לחיצת היד</b>עונה ל-<span class="tag">initialize</span> ומצהירה על capabilities לבד.</div>
+    <div class="duty"><b>Dispatch</b>‏<span class="tag">tools/call</span> עם <span class="tag">name:"git_status"</span> ← קוראת לפונקציה הנכונה עם ה-arguments.</div>
+    <div class="duty"><b>ולידציה וסריאליזציה</b>בודקת טיפוסים מול הסכמה, ממירה את ערך ההחזרה ל-JSON, והופכת חריגות לשגיאה מסודרת.</div>
+  </div>
+
+  <div class="code-label" style="margin-top:22px">בלי ספרייה: הטעימה הראשונה ממה שהייתן צריכות לכתוב ידנית</div>
+<pre><span class="k">for</span> line <span class="k">in</span> sys.stdin:
+    msg = json.loads(line)
+    <span class="k">if</span> msg[<span class="s">"method"</span>] == <span class="s">"initialize"</span>:
+        reply(msg[<span class="s">"id"</span>], {<span class="s">"protocolVersion"</span>: ..., <span class="s">"capabilities"</span>: {<span class="s">"tools"</span>: {}}, ...})
+    <span class="k">elif</span> msg[<span class="s">"method"</span>] == <span class="s">"tools/list"</span>:
+        reply(msg[<span class="s">"id"</span>], {<span class="s">"tools"</span>: [ <span class="c"># לכתוב JSON Schema ידנית לכל כלי...</span> ]})
+    <span class="k">elif</span> msg[<span class="s">"method"</span>] == <span class="s">"tools/call"</span>:
+        <span class="c"># לחפש פונקציה, לבדוק טיפוסים, לתפוס חריגות, לעטוף ב-content...</span>
+    <span class="c"># ועוד: notifications, ping, cancellation, progress, גרסאות...</span></pre>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li>בפרויקט שלנו יש גם שכבה נוספת: מודלי <b>Pydantic</b> (<span class="tag">GitStatusIn</span>) שעושים ולידציה עסקית (למשל <span class="tag">timeout_sec</span> בין 1 ל-300). להראות שזו החלטה <i>שלנו</i>, מעל מה שהספרייה נותנת.</li>
+      <li>לכל שפה יש SDK רשמי: Python, TypeScript, Java, C#, Go, Kotlin ועוד. כולם עושים את אותו הדבר: עוטפים פונקציות כ-tools.</li>
+      <li>כלי עבודה שכדאי להראות: <span class="tag">npx @modelcontextprotocol/inspector python main.py</span> פותח ממשק דפדפן שמראה בדיוק את ה-tools/list, ומאפשר להפעיל כלים ידנית, בלי מודל בכלל.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 8: חיבור ===== -->
+<section class="step" id="s8">
+  <div class="step-head">
+    <div class="num">08</div>
+    <div><h2>איך מחברים: Claude Desktop, Claude Code ואחרים</h2><div class="q">בכל Host זה אותו רעיון: "איך להפעיל את השרת שלי"</div></div>
+    <span class="time">⏱ 8 דק׳</span>
+  </div>
+
+  <p>ה-Host צריך לדעת רק שלושה דברים: <b>שם</b> לשרת, <b>איזו פקודה</b> להריץ, ו<b>אילו ארגומנטים</b> (ואופציונלית משתני סביבה). כל השאר קורה בפרוטוקול.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="t1">Claude Desktop</button>
+    <button class="tab" data-tab="t2">Claude Code</button>
+    <button class="tab" data-tab="t3">VS Code / Cursor</button>
+    <button class="tab" data-tab="t4">בדיקה בלי AI</button>
+  </div>
+  <div class="tabpanel on" id="t1">
+    <p>פותחים <b>Settings ← Developer ← Edit Config</b>, או עורכים ישירות את הקובץ:</p>
+    <ul class="clean">
+      <li>‏Windows: <span class="tag">%APPDATA%\Claude\claude_desktop_config.json</span></li>
+      <li>‏macOS: <span class="tag">~/Library/Application Support/Claude/claude_desktop_config.json</span></li>
+    </ul>
+<pre>{
+  <span class="p">"mcpServers"</span>: {
+    <span class="p">"git-mcp-server"</span>: {
+      <span class="p">"command"</span>: <span class="s">"C:\\Users\\me\\git-mcp-server\\venv\\Scripts\\python.exe"</span>,
+      <span class="p">"args"</span>: [<span class="s">"C:\\Users\\me\\git-mcp-server\\main.py"</span>],
+      <span class="p">"env"</span>: { <span class="p">"SMTP_HOST"</span>: <span class="s">"smtp.example.com"</span> }
+    }
+  }
+}</pre>
+    <p>‏<b>חובה:</b> לסגור את Claude Desktop <b>לגמרי</b> (גם מה-tray) ולפתוח מחדש. אחר כך הכלים יופיעו תחת אייקון הכלים בחלון הצ'אט.</p>
+    <p class="c-muted" style="font-size:.92rem">💡 טיפ: להשתמש בנתיב מלא ל-<span class="tag">python</span> מתוך ה-venv, כדי שהספריות המותקנות יימצאו. ולוגים של השרת נמצאים בתיקיית <span class="tag">logs</span> של Claude (<span class="tag">mcp-server-git-mcp-server.log</span>), וזה המקום הראשון לחפש בו כשמשהו לא עולה.</p>
+  </div>
+  <div class="tabpanel" id="t2">
+    <p>שורת פקודה אחת:</p>
+<pre>claude mcp add git-mcp-server -- /path/to/venv/bin/python /path/to/main.py
+
+<span class="c"># לבדוק שהשרת מחובר:</span>
+claude mcp list
+<span class="c"># ובתוך סשן:</span>
+/mcp</pre>
+    <p>אפשר גם לשתף עם הצוות דרך קובץ <span class="tag">.mcp.json</span> בשורש הפרויקט, באותו מבנה של <span class="tag">mcpServers</span>.</p>
+  </div>
+  <div class="tabpanel" id="t3">
+    <p>‏<b>VS Code (GitHub Copilot, מצב Agent)</b>: קובץ <span class="tag">.vscode/mcp.json</span>. שימו לב שהמפתח נקרא <span class="tag">servers</span>:</p>
+<pre>{
+  <span class="p">"servers"</span>: {
+    <span class="p">"git-mcp-server"</span>: {
+      <span class="p">"type"</span>: <span class="s">"stdio"</span>,
+      <span class="p">"command"</span>: <span class="s">"${workspaceFolder}/venv/bin/python"</span>,
+      <span class="p">"args"</span>: [<span class="s">"${workspaceFolder}/main.py"</span>]
+    }
+  }
+}</pre>
+    <p>‏<b>Cursor</b>: <span class="tag">.cursor/mcp.json</span> עם אותו מבנה <span class="tag">mcpServers</span> כמו Claude Desktop.</p>
+    <p class="c-muted">רואות? הקוד של השרת <b>לא השתנה בכלל</b>. רק קובץ ההגדרות של ה-Host. זו כל המטרה של פרוטוקול.</p>
+  </div>
+  <div class="tabpanel" id="t4">
+    <p>‏<b>MCP Inspector</b> הוא Host לבדיקות: מריץ את השרת שלכן ומציג כל הודעה. זה הכלי הראשון לבדוק איתו, לפני שמחברים מודל:</p>
+<pre>npx @modelcontextprotocol/inspector /path/to/venv/bin/python main.py</pre>
+    <p>או, אם התקנתן את <span class="tag">mcp[cli]</span>:</p>
+<pre>mcp dev main.py</pre>
+    <p>ב-Inspector: <b>Connect</b> ← <b>Tools</b> ← <b>List Tools</b> ← בוחרות כלי, ממלאות פרמטרים ← <b>Run</b>. אם זה עובד כאן, זה יעבוד בכל Host.</p>
+  </div>
+
+  <details class="teacher">
+    <summary>הערות למרצה</summary>
+    <ul class="clean">
+      <li>‏<b>הדגמה חיה:</b> להוסיף את <span class="tag">git-mcp-server</span> ל-Claude Desktop, להפעיל מחדש, ולבקש "מה הסטטוס של הריפו בתיקייה X?". להראות את חלון האישור שה-Host מקפיץ לפני הרצת הכלי: זה ה-Host ששומר על המשתמשת.</li>
+      <li>שימו לב: <span class="tag">mcp.example.json</span> בפרויקט משתמש ב-<span class="tag">cwd</span>. Claude Desktop לא תמיד מכבד את השדה הזה, ולכן עדיף נתיבים מלאים.</li>
+      <li>תקלות נפוצות: JSON לא תקין (פסיק מיותר), נתיב שגוי, פייתון בלי הספריות, או <span class="tag">print</span> שהורס את stdout.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===== 9: בדיקת הבנה ===== -->
+<section class="step" id="s9">
+  <div class="step-head">
+    <div class="num">09</div>
+    <div><h2>בדיקת הבנה</h2><div class="q">לחצו על שאלה כדי לראות תשובה</div></div>
+    <span class="time">⏱ 5 דק׳</span>
+  </div>
+  <div class="quiz">
+    <div class="qa"><div class="question">מי מריץ בפועל את הפקודה <span class="tag">git diff</span>?</div><div class="answer"><b>השרת.</b> המודל רק מייצר בקשה מובנית, ה-Host שולח <span class="tag">tools/call</span>, והשרת (הקוד שלכן) מריץ את הפונקציה.</div></div>
+    <div class="qa"><div class="question">מתי ה-description של כלי נשלף מהשרת, ומתי הוא מגיע למודל?</div><div class="answer"><b>נשלף פעם אחת</b> בזמן החיבור (<span class="tag">tools/list</span>), ו<b>נשלח למודל בכל תור</b> בשיחה, כחלק מהגדרות הכלים בהקשר.</div></div>
+    <div class="qa"><div class="question">שיניתי description בקוד. למה המודל עדיין מתנהג כמו קודם?</div><div class="answer"><b>ה-Host שמר את הרשימה הישנה.</b> צריך להפעיל מחדש את ה-Host (או שהשרת ישלח <span class="tag">notifications/tools/list_changed</span>).</div></div>
+    <div class="qa"><div class="question">הוספתי <span class="tag">print("debug")</span> לשרת והוא הפסיק לעבוד ב-Claude Desktop. למה?</div><div class="answer"><b>ב-stdio, ה-stdout הוא ערוץ הפרוטוקול.</b> הטקסט נכנס באמצע הודעות JSON-RPC ושובר את הפענוח. לוגים כותבים ל-stderr.</div></div>
+    <div class="qa"><div class="question">מה ההבדל בין Host ל-Client?</div><div class="answer"><b>ה-Host הוא האפליקציה</b> (Claude Desktop), שמדברת עם המודל ועם המשתמשת ומחליטה. <b>Client הוא רכיב בתוכה</b> שמחזיק חיבור 1:1 לשרת אחד ורק מעביר הודעות JSON-RPC. 3 שרתים = 3 clients.</div></div>
+    <div class="qa"><div class="question">מי ממלא את הערך של <span class="tag">repo_dir</span> בקריאה ל-git_diff?</div><div class="answer"><b>המודל</b>, לפי השיחה וה-inputSchema. המפתחת רק הגדירה שהפרמטר קיים ושהוא חובה. ה-Host מעביר את הערך כמו שהוא, והשרת בודק אותו.</div></div>
+    <div class="qa"><div class="question">השרת "עונה" על המפרט של MCP?</div><div class="answer"><b>לא.</b> המפרט הוא ספר החוקים, לא הודעה. השרת עונה על הודעות כמו <span class="tag">tools/list</span>, במבנה שהמפרט מגדיר. הספרייה היא זו שמממשת את המפרט.</div></div>
+    <div class="qa"><div class="question">מאיפה הספרייה יודעת ש-<span class="tag">repo_dir</span> הוא שדה חובה מסוג string?</div><div class="answer"><b>מה-signature של הפונקציה:</b> ה-type hint <span class="tag">str</span> נותן את הטיפוס, והיעדר ערך ברירת מחדל הופך אותו ל-required ב-inputSchema.</div></div>
+    <div class="qa"><div class="question">אותו שרת, בלי לשנות שורת קוד: יעבוד גם ב-Cursor וגם ב-Claude Code?</div><div class="answer"><b>כן.</b> בדיוק בשביל זה יש פרוטוקול. משנים רק את קובץ ההגדרות של ה-Host.</div></div>
+  </div>
+</section>
+
+<!-- ===== 10: משימה ===== -->
+<section class="step" id="s10">
+  <div class="step-head">
+    <div class="num">10</div>
+    <div><h2>המשימה שלכן: בנו MCP Server משלכן</h2><div class="q">כל אחת בתחום אחר, אותם עקרונות</div></div>
+    <span class="time">⏱ פרויקט</span>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h3>רשימת דרישות <span class="c-muted" style="font-size:.85rem;font-weight:400">(לחצו כדי לסמן)</span></h3>
+      <ul class="checklist" id="checklist">
+        <li><span class="box"></span><span class="t">שרת עם <b>FastMCP</b>, שרץ ב-stdio (<span class="tag">mcp.run()</span>)</span></li>
+        <li><span class="box"></span><span class="t">לפחות <b>3 כלים</b> עם שמות ברורים (<span class="tag">verb_noun</span>)</span></li>
+        <li><span class="box"></span><span class="t">‏<b>description</b> לכל כלי: מה, Use when, פרמטרים, מה חוזר</span></li>
+        <li><span class="box"></span><span class="t">‏Type hints לכל פרמטר + ולידציה (Pydantic)</span></li>
+        <li><span class="box"></span><span class="t">החזרת שגיאות <b>מובנות</b> (<span class="tag">ok / error.code / hint</span>) במקום חריגה גולמית</span></li>
+        <li><span class="box"></span><span class="t">הגבלת גודל תוצאות (כדי לא להציף את ההקשר)</span></li>
+        <li><span class="box"></span><span class="t">אין <span class="tag">print</span> ל-stdout; לוגים ל-stderr בלבד</span></li>
+        <li><span class="box"></span><span class="t">נבדק ב-<b>MCP Inspector</b></span></li>
+        <li><span class="box"></span><span class="t">מחובר ל-<b>Claude Desktop</b> (או Host אחר) עם הדגמה חיה</span></li>
+        <li><span class="box"></span><span class="t">‏README עם קטע config להעתקה</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>רעיונות לשרתים</h3>
+      <div class="ideas">
+        <div class="idea"><b>📅 יומן ומשימות</b>יצירה, חיפוש וסימון משימות בקובץ JSON / SQLite</div>
+        <div class="idea"><b>🗄 שאילתות DB</b>‏list_tables, describe_table, query (קריאה בלבד!)</div>
+        <div class="idea"><b>📁 ניהול קבצים</b>חיפוש, סיכום תיקייה, ספירת שורות קוד</div>
+        <div class="idea"><b>🌦 API חיצוני</b>מזג אוויר, שערי מט"ח, תחבורה ציבורית</div>
+        <div class="idea"><b>🧪 הרצת בדיקות</b>‏run_tests, get_failed_tests, coverage</div>
+        <div class="idea"><b>📊 ניתוח CSV</b>טעינה, סטטיסטיקה, סינון</div>
+      </div>
+      <div class="warn" style="margin-top:20px"><b>🔒 אבטחה, לפני הכל:</b> השרת רץ עם ההרשאות <i>שלכן</i>. המודל יכול לבקש כל ערך בכל פרמטר. לכן: לוודא נתיבים, לא להריץ <span class="tag">shell=True</span> עם קלט מהמודל, ולשקול היטב כלים הרסניים (מחיקה, push).</div>
+    </div>
+  </div>
+
+  <div class="big-idea" style="margin-top:40px">סיכום בשורה אחת: <em>אתן כותבות פונקציות</em> · <em>הספרייה</em> עוטפת אותן ומדברת JSON-RPC · <em>ה-Host</em> מפעיל, מגלה ומזריק להקשר · <em>המודל</em> קורא את ה-description ומחליט.</div>
+</section>
+
+<footer>מערך שיעור MCP · דוגמת הרצה: git-mcp-server · אפשר להדפיס (Ctrl+P)</footer>
+</main>
+</div>
+
+<script>
+// ---------- דיאגרמת רצף ----------
+const LANES = [
+  {id:"user",   x:880, label:"משתמשת",          color:"#f5f5f5"},
+  {id:"llm",    x:640, label:"מודל (LLM)",      color:"#b48cff"},
+  {id:"host",   x:380, label:"Host + Client",   color:"#ffb547"},
+  {id:"server", x:120, label:"MCP Server",      color:"#ff6b8b"},
+];
+const L = Object.fromEntries(LANES.map(l=>[l.id,l]));
+
+const STEPS = [
+ {from:"host",to:"server",label:"spawn: python main.py",phase:"boot",
+  title:"1. ה-Host מפעיל את השרת",
+  text:"כשהאפליקציה עולה, היא קוראת את קובץ ההגדרות ומריצה את השרת כתהליך-בן. מעכשיו stdin/stdout של התהליך הם ערוץ התקשורת.",
+  code:'// claude_desktop_config.json\n"git-mcp-server": {\n  "command": ".../venv/bin/python",\n  "args": [".../main.py"]\n}'},
+ {from:"host",to:"server",label:"initialize",phase:"boot",
+  title:"2. לחיצת יד: initialize",
+  text:"ה-Client פותח את השיחה: מציג את עצמו, מציין את גרסת הפרוטוקול ומה הוא יודע לעשות.",
+  code:'{"jsonrpc":"2.0","id":1,"method":"initialize",\n "params":{"protocolVersion":"2025-06-18",\n   "capabilities":{},\n   "clientInfo":{"name":"claude-desktop"}}}'},
+ {from:"server",to:"host",label:"result: capabilities",phase:"boot",ret:true,
+  title:"3. השרת מצהיר על יכולות",
+  text:"השרת עונה עם אותו id ומצהיר: 'יש לי tools'. את זה הספרייה (FastMCP) כותבת לבד.",
+  code:'{"jsonrpc":"2.0","id":1,"result":{\n  "protocolVersion":"2025-06-18",\n  "capabilities":{"tools":{"listChanged":true}},\n  "serverInfo":{"name":"git-mcp-server"}}}'},
+ {from:"host",to:"server",label:"notifications/initialized",phase:"boot",
+  title:"4. אישור (Notification)",
+  text:"הודעה בלי id, ולכן לא מצפה לתשובה. מכאן החיבור פעיל.",
+  code:'{"jsonrpc":"2.0","method":"notifications/initialized"}'},
+ {from:"host",to:"server",label:"tools/list",phase:"disc",
+  title:"5. גילוי: אילו כלים יש לך?",
+  text:"ה-Client מבקש את רשימת הכלים. זה קורה פעם אחת בזמן החיבור (ושוב רק אם השרת מודיע שהרשימה השתנתה).",
+  code:'{"jsonrpc":"2.0","id":2,"method":"tools/list"}'},
+ {from:"server",to:"host",label:"tools: name, description, inputSchema",phase:"disc",ret:true,
+  title:"6. השרת מחזיר את הגדרות הכלים",
+  text:"לכל כלי: שם, description ו-JSON Schema לפרמטרים. הספרייה בנתה את כל זה מה-decorator ומה-type hints. ה-Host שומר את הרשימה בזיכרון. המודל עדיין לא ראה אותה!",
+  code:'{"jsonrpc":"2.0","id":2,"result":{"tools":[\n {"name":"git_diff",\n  "description":"Show git diff... Use when...",\n  "inputSchema":{"type":"object",\n    "properties":{"repo_dir":{"type":"string"}, ...},\n    "required":["repo_dir"]}},\n ...]}}'},
+ {from:"user",to:"host",label:"\"תעשה commit לשינויים ב-~/proj\"",phase:"run",
+  title:"7. המשתמשת כותבת הודעה",
+  text:"עד עכשיו הכל קרה ברקע. עכשיו מתחילה השיחה.",
+  code:'"תעשה commit לשינויים שלי ב-~/proj"'},
+ {from:"host",to:"llm",label:"הודעה + הגדרות כל הכלים",phase:"run",
+  title:"8. ה-Host מזריק את הכלים להקשר",
+  text:"זה הרגע שבו ה-descriptions נכנסים להקשר של המודל: ה-Host שולח למודל את ההיסטוריה יחד עם רשימת הכלים, וחוזר על זה בכל תור.",
+  code:'// בקשה ל-API של המודל (מפושט)\n{\n  "messages":[{"role":"user","content":"תעשה commit..."}],\n  "tools":[\n    {"name":"git_diff","description":"Show git diff...",\n     "input_schema":{...}},\n    {"name":"git_commit", ...}, ...]\n}'},
+ {from:"llm",to:"host",label:"tool_use: git_diff",phase:"run",ret:true,
+  title:"9. המודל מחליט להשתמש בכלי",
+  text:"המודל קרא את ה-descriptions והבין: 'כדי לכתוב הודעת commit טובה צריך קודם לראות את ה-diff'. הוא לא מריץ כלום, רק מחזיר בקשה מובנית.",
+  code:'{"type":"tool_use","name":"git_diff",\n "input":{"repo_dir":"~/proj","stat":true}}'},
+ {from:"host",to:"server",label:"tools/call git_diff",phase:"run",
+  title:"10. ה-Host מבצע: tools/call",
+  text:"ה-Host (לפעמים אחרי שהמשתמשת אישרה) מתרגם את בקשת המודל להודעת MCP ושולח לשרת הנכון.",
+  code:'{"jsonrpc":"2.0","id":3,"method":"tools/call",\n "params":{"name":"git_diff",\n   "arguments":{"repo_dir":"~/proj","stat":true}}}'},
+ {from:"server",to:"host",label:"result: content",phase:"run",ret:true,self:true,
+  title:"11. השרת מריץ את הפונקציה ומחזיר",
+  text:"הספרייה מוצאת את הפונקציה git_diff, מעבירה את ה-arguments, מריצה, ועוטפת את הערך המוחזר בפורמט MCP.",
+  code:'{"jsonrpc":"2.0","id":3,"result":{\n  "content":[{"type":"text",\n    "text":"{\\"ok\\":true,\\"data\\":{\\"diff\\":\\" main.py | 4 ++--\\"}}"}],\n  "isError":false}}'},
+ {from:"host",to:"llm",label:"tool_result → הקשר",phase:"run",
+  title:"12. התוצאה חוזרת להקשר של המודל",
+  text:"ה-Host מוסיף את התוצאה לשיחה ושולח שוב למודל. המודל יכול עכשיו לבקש כלי נוסף (git_commit, ואז git_push), והלולאה 9 עד 12 חוזרת.",
+  code:'{"role":"user","content":[\n  {"type":"tool_result","tool_use_id":"...",\n   "content":"{\\"ok\\":true, \\"data\\":{...}}"}]}'},
+ {from:"llm",to:"user",label:"\"ביצעתי commit: 'Fix timeout…'\"",phase:"run",ret:true,
+  title:"13. תשובה סופית למשתמשת",
+  text:"כשהמודל לא צריך עוד כלים, הוא כותב תשובה בשפה טבעית. מבחינת המשתמשת, 'Claude עשה commit'. בפועל, ארבעה רכיבים שיתפו פעולה.",
+  code:'"ביצעתי commit לשינויים ב-main.py עם ההודעה:\n \'Fix timeout handling in git_diff\'"'},
+];
+
+const svg = document.getElementById("seq");
+const NS = "http://www.w3.org/2000/svg";
+const TOP = 70, ROW = 36;
+let cur = 0;
+
+function el(tag, attrs, text){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined){
+    e.textContent = text;
+    // SVG text inherits the page's RTL; set direction per label so Latin labels don't flip
+    e.setAttribute("direction", /[\u0590-\u05FF]/.test(text) ? "rtl" : "ltr");
+    if (/[\u0590-\u05FF]/.test(text) && attrs["text-anchor"]==="end") e.setAttribute("text-anchor","start");
+  }
+  return e;
+}
+function drawBase(){
+  svg.innerHTML = "";
+  const defs = el("defs",{});
+  ["#3ee0c5","#555b8a","#ffffff"].forEach((c,i)=>{
+    const m = el("marker",{id:"ah"+i,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"});
+    m.appendChild(el("path",{d:"M0,0 L10,5 L0,10 z",fill:c}));
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+  // רצועות שלבים
+  const bands = [{from:0,to:3,c:"rgba(255,107,139,.06)",t:"אתחול"},{from:4,to:5,c:"rgba(255,181,71,.07)",t:"גילוי"},{from:6,to:12,c:"rgba(180,140,255,.06)",t:"שימוש (בכל תור)"}];
+  bands.forEach(b=>{
+    const y1 = TOP + b.from*ROW + 6, y2 = TOP + (b.to+1)*ROW + 6;
+    svg.appendChild(el("rect",{x:0,y:y1,width:1000,height:y2-y1,fill:b.c}));
+    svg.appendChild(el("text",{x:995,y:y1+14,"text-anchor":"end","font-size":"11",fill:"#6a71a0","font-family":"Assistant"},b.t));
+  });
+  LANES.forEach(l=>{
+    svg.appendChild(el("line",{x1:l.x,y1:48,x2:l.x,y2:552,stroke:l.color,"stroke-opacity":".35","stroke-dasharray":"4 5"}));
+    svg.appendChild(el("rect",{x:l.x-80,y:8,width:160,height:36,rx:10,fill:"#1c2142",stroke:l.color,"stroke-width":"1.5"}));
+    svg.appendChild(el("text",{x:l.x,y:31,"text-anchor":"middle",fill:l.color,"font-size":"15","font-family":"Rubik","font-weight":"500"},l.label));
+  });
+}
+function drawSteps(n){
+  drawBase();
+  for (let i=0;i<n;i++){
+    const s = STEPS[i], active = i===n-1;
+    const y = TOP + i*ROW + 24;
+    const x1 = L[s.from].x, x2 = L[s.to].x;
+    const color = active ? "#3ee0c5" : "#555b8a";
+    const dir = x2 > x1 ? -1 : 1;
+    const g = el("g",{style:"cursor:pointer"});
+    g.addEventListener("click",()=>{cur=i+1;render();});
+    if (s.self){
+      // השרת מריץ את הפונקציה אצלו
+      g.appendChild(el("rect",{x:x1-14,y:y-16,width:28,height:14,rx:3,fill:active?"#ff6b8b":"#3a2a40"}));
+      g.appendChild(el("text",{x:x1+20,y:y-5,"font-size":"10",fill:"#ff6b8b","font-family":"JetBrains Mono"},"run()"));
+    }
+    g.appendChild(el("line",{x1:x1, y1:y, x2:x2 + dir*4, y2:y, stroke:color,"stroke-width":active?2.5:1.5,"stroke-dasharray":s.ret?"6 4":"none","marker-end":`url(#ah${active?0:1})`}));
+    g.appendChild(el("circle",{cx:x1,cy:y,r:active?5:3.5,fill:color}));
+    const mid = (x1+x2)/2;
+    g.appendChild(el("text",{x:mid,y:y-7,"text-anchor":"middle","font-size":active?"13":"12",fill:active?"#eef0fb":"#9aa1c9","font-family":"Assistant","font-weight":active?"700":"400"},s.label));
+    g.appendChild(el("text",{x:Math.max(x1,x2)+12,y:y+4,"font-size":"10",fill:"#6a71a0","font-family":"JetBrains Mono"},String(i+1)));
+    svg.appendChild(g);
+  }
+}
+const phaseInfo = {boot:["אתחול · פעם אחת","ph-boot"],disc:["גילוי · פעם אחת","ph-disc"],run:["שימוש · בכל תור","ph-run"]};
+function render(){
+  drawSteps(cur);
+  const prog = document.getElementById("prog");
+  prog.textContent = `שלב ${cur} / ${STEPS.length}`;
+  const t = document.getElementById("dTitle"), x = document.getElementById("dText"), c = document.getElementById("dCode"), p = document.getElementById("dPhase");
+  if (cur===0){
+    p.textContent=""; p.className="phase";
+    t.textContent="מוכנות? לחצו 'הבא'";
+    x.textContent="נעקוב אחרי כל הודעה מרגע שה-Host עולה ועד שהמשתמשת מקבלת תשובה. חיצים מלאים = בקשה, מקווקווים = תשובה.";
+    c.textContent="// כאן תופיע ההודעה שעוברת על החוט"; c.dir="ltr"; c.style.textAlign="left";
+    return;
+  }
+  const s = STEPS[cur-1];
+  p.textContent = phaseInfo[s.phase][0]; p.className = "phase " + phaseInfo[s.phase][1];
+  t.textContent = s.title; x.textContent = s.text; c.textContent = s.code;
+  c.dir = /^[^a-zA-Z{\/]*[\u0590-\u05FF]/.test(s.code) ? "rtl" : "ltr"; c.style.textAlign = c.dir==="rtl" ? "right" : "left";
+}
+document.getElementById("next").onclick = ()=>{ if(cur<STEPS.length){cur++;render();} };
+document.getElementById("prev").onclick = ()=>{ if(cur>0){cur--;render();} };
+document.getElementById("reset").onclick = ()=>{ cur=0;render(); };
+document.getElementById("all").onclick = ()=>{ cur=STEPS.length;render(); };
+document.addEventListener("keydown",e=>{
+  const r = document.getElementById("s5").getBoundingClientRect();
+  if (r.top > innerHeight || r.bottom < 0) return;
+  if (e.key==="ArrowLeft"){ document.getElementById("next").click(); }
+  if (e.key==="ArrowRight"){ document.getElementById("prev").click(); }
+});
+render();
+
+// ---------- טאבים ----------
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+  document.querySelectorAll(".tabpanel").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); document.getElementById(b.dataset.tab).classList.add("on");
+}));
+
+// ---------- שאלות ----------
+document.querySelectorAll(".qa").forEach(q=>q.addEventListener("click",()=>q.classList.toggle("open")));
+
+// ---------- רשימת דרישות ----------
+document.querySelectorAll("#checklist li").forEach(li=>li.addEventListener("click",()=>{
+  li.classList.toggle("done"); li.querySelector(".box").textContent = li.classList.contains("done") ? "✓" : "";
+}));
+
+// ---------- הערות למרצה ----------
+document.getElementById("teacherToggle").addEventListener("change",e=>{
+  document.body.classList.toggle("hide-teacher", !e.target.checked);
+});
+
+// ---------- הדגשת סעיף בניווט ----------
+const links = [...document.querySelectorAll("#toc a")];
+const io = new IntersectionObserver(entries=>{
+  entries.forEach(en=>{
+    if (en.isIntersecting){
+      links.forEach(a=>a.classList.toggle("active", a.getAttribute("href")==="#"+en.target.id));
+    }
+  });
+},{rootMargin:"-40% 0px -55% 0px"});
+document.querySelectorAll("section.step").forEach(s=>io.observe(s));
+</script>
+</body>
+</html>
