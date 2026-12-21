@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "file-transfer": {
+      "command": ".venv/Scripts/python.exe",
+      "args": ["-m", "file_transfer_mcp"]
+    }
+  }
+}

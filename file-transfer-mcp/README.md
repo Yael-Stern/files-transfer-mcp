@@ -69,6 +69,17 @@ The requested scope is `drive.file`, so the server can access only files it crea
 
 ## MCP Client Configuration
 
+The repository includes shareable MCP configuration examples:
+
+- `.mcp.json` uses the project virtual environment for MCP clients that support project-root `mcpServers` configuration.
+- `.vscode/mcp.json` configures the server for VS Code Copilot Agent mode.
+
+Both configurations start the server with the Windows virtual-environment interpreter
+`.venv/Scripts/python.exe`. For macOS/Linux, update the command to
+`.venv/bin/python` (or the absolute path to the selected interpreter). OAuth defaults
+remain `~/.file_transfer_mcp/client_secret.json` and `~/.file_transfer_mcp/token.json`;
+set `GOOGLE_OAUTH_CLIENT_FILE` in the host configuration when the client JSON is elsewhere.
+
 Example Claude Desktop configuration:
 
 ```json
